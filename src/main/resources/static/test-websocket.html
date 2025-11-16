@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Russian Game Chat WebSocket Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background-color: #d4edda; color: #155724; }
+        .disconnected { background-color: #f8d7da; color: #721c24; }
+        .messages { border: 1px solid #ccc; height: 400px; overflow-y: auto; padding: 10px; margin: 10px 0; }
+        .message { margin: 5px 0; padding: 5px; border-bottom: 1px solid #eee; }
+        .message .username { font-weight: bold; color: #007bff; }
+        .message .timestamp { font-size: 0.8em; color: #6c757d; }
+        .input-group { margin: 10px 0; }
+        input, button { padding: 8px; margin: 5px; }
+        button { background-color: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        button:disabled { background-color: #6c757d; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔮 Russian Game Chat WebSocket Test Client</h1>
+
+    <div class="input-group">
+        <button onclick="connect()" id="connectBtn">🔗 Connect WebSocket</button>
+        <button onclick="disconnect()" id="disconnectBtn" disabled>🔴 Disconnect</button>
+        <span id="status" class="status disconnected">Status: Not connected</span>
+    </div>
+
+    <div class="input-group">
+        <h3>📡 Subscribe to Channel:</h3>
+        <input type="text" id="channelInput" value="general" placeholder="Channel ID">
+        <button onclick="subscribe()" id="subscribeBtn" disabled>📨 Subscribe</button>
+    </div>
+
+    <div class="input-group">
+        <h3>💬 Test Message:</h3>
+        <input type="text" id="messageInput" placeholder="Type your message here" style="width: 300px;">
+        <button onclick="sendTestMessage()" id="sendBtn" disabled>🚀 Send Test Message</button>
+    </div>
+
+    <div>
+        <h3>📨 Received Messages:</h3>
+        <div id="messages" class="messages"></div>
+    </div>
+
+    <div>
+        <h3>📊 Connection Info:</h3>
+        <div id="connectionInfo">
+            <p>WebSocket URL: <code>ws://localhost:8080/ws</code></p>
+            <p>Subscribe to: <code>/topic/channel/{channelId}</code></p>
+            <p>Send messages via REST API to: <code>POST /api/chat/message</code></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let stompClient = null;
+    let connected = false;
+    let currentSubscription = null;
+
+    function connect() {
+        console.log('Connecting to WebSocket...');
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function(frame) {
+            connected = true;
+            updateUI();
+            console.log('✅ Connected: ' + frame);
+            addSystemMessage('✅ WebSocket connected successfully!');
+
+            // Автоподписка на канал general
+            subscribeToChannel('general');
+        }, function(error) {
+            console.log('❌ Connection error: ' + error);
+            addSystemMessage('❌ WebSocket connection failed: ' + error);
+            updateUI();
+        });
+    }
+
+    function disconnect() {
+        if (stompClient !== null) {
+            if (currentSubscription) {
+                currentSubscription.unsubscribe();
+                currentSubscription = null;
+            }
+            stompClient.disconnect();
+        }
+        connected = false;
+        updateUI();
+        addSystemMessage('🔴 WebSocket disconnected');
+        console.log('Disconnected');
+    }
+
+    function subscribe() {
+        const channel = document.getElementById('channelInput').value;
+        if (!channel) {
+            alert('Please enter a channel ID');
+            return;
+        }
+        subscribeToChannel(channel);
+    }
+
+    function subscribeToChannel(channel) {
+        if (!connected || !stompClient) {
+            alert('Please connect first!');
+            return;
+        }
+
+        // Отписываемся от предыдущей подписки
+        if (currentSubscription) {
+            currentSubscription.unsubscribe();
+        }
+
+        // Подписываемся на новый канал
+        currentSubscription = stompClient.subscribe('/topic/channel/' + channel, function(message) {
+            const msg = JSON.parse(message.body);
+            addMessage(msg);
+            console.log('📨 Received message:', msg);
+        });
+
+        document.getElementById('channelInput').value = channel;
+        addSystemMessage('📨 Subscribed to channel: ' + channel);
+        console.log('Subscribed to channel: ' + channel);
+    }
+
+    function sendTestMessage() {
+        const message = document.getElementById('messageInput').value;
+        if (!message) {
+            alert('Please enter a message');
+            return;
+        }
+
+        // В реальном приложении сообщения отправляются через REST API
+        // Это просто демонстрация для теста
+        const testMessage = {
+            id: Date.now(),
+            content: message,
+            timestamp: new Date().toISOString(),
+            username: 'TestUser',
+            channelId: document.getElementById('channelInput').value
+        };
+
+        addMessage(testMessage);
+        document.getElementById('messageInput').value = '';
+        console.log('Sent test message:', testMessage);
+    }
+
+    function addMessage(message) {
+        const messagesDiv = document.getElementById('messages');
+        const messageElement = document.createElement('div');
+        messageElement.className = 'message';
+        messageElement.innerHTML = `
+            <span class="username">${message.username}</span>:
+            ${message.content}
+            <span class="timestamp">(${new Date(message.timestamp).toLocaleTimeString()})</span>
+        `;
+        messagesDiv.appendChild(messageElement);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function addSystemMessage(message) {
+        const messagesDiv = document.getElementById('messages');
+        const messageElement = document.createElement('div');
+        messageElement.className = 'message';
+        messageElement.style.fontStyle = 'italic';
+        messageElement.style.color = '#6c757d';
+        messageElement.innerHTML = `⚡ ${message}`;
+        messagesDiv.appendChild(messageElement);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function updateUI() {
+        const statusElement = document.getElementById('status');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const subscribeBtn = document.getElementById('subscribeBtn');
+        const sendBtn = document.getElementById('sendBtn');
+
+        if (connected) {
+            statusElement.textContent = 'Status: Connected ✅';
+            statusElement.className = 'status connected';
+            connectBtn.disabled = true;
+            disconnectBtn.disabled = false;
+            subscribeBtn.disabled = false;
+            sendBtn.disabled = false;
+        } else {
+            statusElement.textContent = 'Status: Disconnected 🔴';
+            statusElement.className = 'status disconnected';
+            connectBtn.disabled = false;
+            disconnectBtn.disabled = true;
+            subscribeBtn.disabled = true;
+            sendBtn.disabled = true;
+        }
+    }
+
+    // Автоподключение при загрузке страницы
+    window.onload = function() {
+        addSystemMessage('🟡 Page loaded. Click "Connect WebSocket" to start.');
+    };
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Russian Game Chat</title>
+    <style>
+        .chat-container { display: flex; height: 100vh; }
+        .channels-list { width: 200px; border-right: 1px solid #ccc; }
+        .chat-messages { flex: 1; padding: 20px; }
+        .message-input { position: fixed; bottom: 0; width: 100%; padding: 10px; }
+    </style>
+</head>
+<body>
+<div id="app">mvn spring-boot:run
+    <div v-if="!authenticated">
+        <h2>Вход в Russian Game Chat</h2>
+        <input v-model="loginForm.username" placeholder="Логин">
+        <input v-model="loginForm.password" type="password" placeholder="Пароль">
+        <button @click="login">Войти</button>
+    </div>
+
+    <div v-else class="chat-container">
+        <div class="channels-list">
+            <h3>Каналы</h3>
+            <div v-for="channel in channels" :key="channel.id">
+                {{ channel.name }}
+            </div>
+        </div>
+
+        <div class="chat-messages">
+            <div v-for="message in messages" :key="message.id">
+                <strong>{{ message.username }}</strong>: {{ message.content }}
+            </div>
+        </div>
+
+        <div class="message-input">
+            <input v-model="newMessage" @keyup.enter="sendMessage">
+            <button @click="sendMessage">Отправить</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+<script>
+    const { createApp } = Vue;
+
+    createApp({
+        data() {
+            return {
+                authenticated: false,
+                loginForm: { username: '', password: '' },
+                channels: [],
+                messages: [],
+                newMessage: '',
+                currentChannel: 'general',
+                stompClient: null
+            }
+        },
+        methods: {
+            async login() {
+                const response = await fetch('/api/auth/signin', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.loginForm)
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    localStorage.setItem('token', data.token);
+                    this.authenticated = true;
+                    this.connectWebSocket();
+                    this.loadChannels();
+                }
+            },
+            connectWebSocket() {
+                const socket = new SockJS('/ws');
+                this.stompClient = Stomp.over(socket);
+                this.stompClient.connect({}, () => {
+                    this.stompClient.subscribe('/topic/channel/' + this.currentChannel, (message) => {
+                        this.messages.push(JSON.parse(message.body));
+                    });
+                });
+            },
+            async loadChannels() {
+                const response = await fetch('/api/chat/channels', {
+                    headers: { 'Authorization': 'Bearer ' + localStorage.getItem('token') }
+                });
+                this.channels = await response.json();
+            },
+            async sendMessage() {
+                await fetch('/api/chat/message', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + localStorage.getItem('token')
+                    },
+                    body: JSON.stringify({
+                        content: this.newMessage,
+                        channelId: this.currentChannel
+                    })
+                });
+                this.newMessage = '';
+            }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>

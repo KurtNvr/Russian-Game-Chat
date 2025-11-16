@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Голосовой чат</title>
+    <style>
+        .voice-channel { padding: 10px; margin: 5px; background: #2f3136; color: white; }
+        .participant { padding: 5px; margin: 2px; background: #40444b; }
+        .recording { background: red; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+<div id="voiceChannels"></div>
+<div>
+    <button id="recordBtn">🎤 Записать голосовое</button>
+    <button id="joinVoiceBtn">🔊 Войти в голосовой канал</button>
+    <button id="shareScreenBtn" style="display:none">🖥️ Демонстрация экрана</button>
+</div>
+<div id="voiceMessages"></div>
+
+<script>
+    class VoiceChat {
+        constructor() {
+            this.mediaRecorder = null;
+            this.audioChunks = [];
+            this.isRecording = false;
+            this.currentChannel = null;
+        }
+
+        async startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                this.mediaRecorder = new MediaRecorder(stream);
+                this.audioChunks = [];
+
+                this.mediaRecorder.ondataavailable = (event) => {
+                    this.audioChunks.push(event.data);
+                };
+
+                this.mediaRecorder.onstop = () => {
+                    this.sendVoiceMessage();
+                };
+
+                this.mediaRecorder.start();
+                this.isRecording = true;
+                document.getElementById('recordBtn').classList.add('recording');
+            } catch (error) {
+                console.error('Error starting recording:', error);
+            }
+        }
+
+        stopRecording() {
+            if (this.mediaRecorder && this.isRecording) {
+                this.mediaRecorder.stop();
+                this.isRecording = false;
+                document.getElementById('recordBtn').classList.remove('recording');
+
+                // Останавливаем все треки
+                this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        async sendVoiceMessage() {
+            const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
+            const formData = new FormData();
+            formData.append('audio', audioBlob, 'voice-message.webm');
+            formData.append('duration', Math.round(audioBlob.size / 16000)); // Примерная длительность
+
+            try {
+                const response = await fetch(`/api/voice-messages/channel/${this.currentChannel}`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    console.log('Voice message sent successfully');
+                }
+            } catch (error) {
+                console.error('Error sending voice message:', error);
+            }
+        }
+
+        async joinVoiceChannel(channelId) {
+            try {
+                // Здесь будет WebRTC логика для реального голосового чата
+                const response = await fetch(`/api/voice/channel/${channelId}/join`, {
+                    method: 'POST'
+                });
+
+                if (response.ok) {
+                    this.currentChannel = channelId;
+                    document.getElementById('shareScreenBtn').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error joining voice channel:', error);
+            }
+        }
+
+        async shareScreen() {
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: true,
+                    audio: true
+                });
+
+                // Здесь будет логика трансляции экрана через WebRTC
+                console.log('Screen sharing started');
+            } catch (error) {
+                console.error('Error sharing screen:', error);
+            }
+        }
+    }
+
+    // Инициализация
+    const voiceChat = new VoiceChat();
+
+    document.getElementById('recordBtn').addEventListener('mousedown', () => {
+        voiceChat.startRecording();
+    });
+
+    document.getElementById('recordBtn').addEventListener('mouseup', () => {
+        voiceChat.stopRecording();
+    });
+
+    document.getElementById('joinVoiceBtn').addEventListener('click', () => {
+        voiceChat.joinVoiceChannel(1); // Пример ID канала
+    });
+
+    document.getElementById('shareScreenBtn').addEventListener('click', () => {
+        voiceChat.shareScreen();
+    });
+</script>
+</body>
+</html>

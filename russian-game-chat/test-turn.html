@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>TURN Server Test</title>
+</head>
+<body>
+<h1>TURN Server Test for Russian Game Chat</h1>
+<div id="status">Testing...</div>
+<div id="results"></div>
+
+<script>
+    async function testTurnServer() {
+        const status = document.getElementById('status');
+        const results = document.getElementById('results');
+
+        const config = {
+            iceServers: [
+                {
+                    urls: 'turn:localhost:3478',
+                    username: 'testuser',
+                    credential: 'testpassword'
+                }
+            ]
+        };
+
+        try {
+            status.textContent = 'Creating RTCPeerConnection...';
+            const pc = new RTCPeerConnection(config);
+
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    console.log('Candidate:', event.candidate);
+                    if (event.candidate.candidate.includes('relay')) {
+                        status.innerHTML = '✅ <strong>TURN Server Working!</strong> Relay candidate found.';
+                        results.innerHTML += `
+                            <div style="color: green; margin: 10px 0;">
+                                <strong>Relay Candidate:</strong><br>
+                                ${event.candidate.candidate}
+                            </div>
+                        `;
+                    } else if (event.candidate.candidate.includes('srflx')) {
+                        results.innerHTML += `
+                            <div style="color: blue; margin: 5px 0;">
+                                <strong>STUN Candidate:</strong><br>
+                                ${event.candidate.candidate}
+                            </div>
+                        `;
+                    }
+                }
+            };
+
+            pc.onicegatheringstatechange = () => {
+                if (pc.iceGatheringState === 'complete') {
+                    status.innerHTML += '<br>✅ ICE gathering complete';
+                }
+            };
+
+            // Создаем offer чтобы запустить сбор кандидатов
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            setTimeout(() => {
+                if (pc.iceGatheringState !== 'complete') {
+                    pc.close();
+                    status.innerHTML = '❌ <strong>TURN Server Test Failed</strong><br>No relay candidates found. Check server configuration.';
+                }
+            }, 5000);
+
+        } catch (error) {
+            status.innerHTML = `❌ <strong>Error:</strong> ${error.message}`;
+            console.error('Test failed:', error);
+        }
+    }
+
+    // Запуск теста при загрузке
+    testTurnServer();
+</script>
+</body>
+</html>

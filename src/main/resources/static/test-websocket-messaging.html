@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test WebSocket Messaging</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+<h2>Test WebSocket Messaging</h2>
+
+<div>
+    <h3>Channel Messages</h3>
+    <input type="text" id="channelId" placeholder="Channel ID" value="1">
+    <input type="text" id="messageText" placeholder="Message">
+    <button onclick="sendChannelMessage()">Send to Channel</button>
+</div>
+
+<div>
+    <h3>Private Messages</h3>
+    <input type="text" id="toUser" placeholder="To User">
+    <input type="text" id="privateMessage" placeholder="Private Message">
+    <button onclick="sendPrivateMessage()">Send Private</button>
+</div>
+
+<div>
+    <h3>Messages:</h3>
+    <div id="messages"></div>
+</div>
+
+<script>
+    let stompClient = null;
+    const username = 'testuser'; // Замените на реального пользователя
+
+    function connect() {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function(frame) {
+            console.log('Connected: ' + frame);
+
+            // Подписка на общие каналы
+            stompClient.subscribe('/topic/channel/1', function(message) {
+                showMessage('CHANNEL: ' + message.body);
+            });
+
+            // Подписка на приватные сообщения
+            stompClient.subscribe('/user/queue/private-messages', function(message) {
+                showMessage('PRIVATE: ' + message.body);
+            });
+
+            // Подписка на ошибки
+            stompClient.subscribe('/user/queue/errors', function(message) {
+                showMessage('ERROR: ' + message.body);
+            });
+        });
+    }
+
+    function sendChannelMessage() {
+        const channelId = document.getElementById('channelId').value;
+        const content = document.getElementById('messageText').value;
+
+        if (stompClient && content) {
+            const message = {
+                content: content,
+                timestamp: new Date().toISOString()
+            };
+            stompClient.send(`/app/chat/${channelId}/send`, {}, JSON.stringify(message));
+            document.getElementById('messageText').value = '';
+        }
+    }
+
+    function sendPrivateMessage() {
+        const toUser = document.getElementById('toUser').value;
+        const message = document.getElementById('privateMessage').value;
+
+        if (toUser && message) {
+            fetch('/api/private-message', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    toUser: toUser,
+                    message: message
+                })
+            })
+            .then(response => response.json())
+            .then(data => console.log('Private message sent:', data))
+            .catch(error => console.error('Error:', error));
+
+            document.getElementById('privateMessage').value = '';
+        }
+    }
+
+    function showMessage(message) {
+        const messagesDiv = document.getElementById('messages');
+        const messageDiv = document.createElement('div');
+        messageDiv.textContent = message;
+        messagesDiv.appendChild(messageDiv);
+    }
+
+    // Connect on load
+    connect();
+</script>
+</body>
+</html>

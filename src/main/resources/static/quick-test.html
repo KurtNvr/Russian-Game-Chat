@@ -1,0 +1,143 @@
+<!-- src/main/resources/static/quick-test.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Backend Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #1e1e1e;
+            color: #ffffff;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        button {
+            background-color: #5865f2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #4752c4;
+        }
+        button:disabled {
+            background-color: #4f545c;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            background-color: #2f3136;
+        }
+        .success {
+            border-left: 4px solid #43b581;
+        }
+        .error {
+            border-left: 4px solid #f04747;
+        }
+        .loading {
+            border-left: 4px solid #faa61a;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Backend Connection Test</h1>
+
+    <div>
+        <button onclick="testHealth()">Test Health Endpoint</button>
+        <button onclick="testAuth()">Test Authentication</button>
+        <button onclick="testAll()">Run All Tests</button>
+    </div>
+
+    <div id="results"></div>
+</div>
+
+<script>
+    function addResult(name, status, message, data) {
+        const results = document.getElementById('results');
+        const resultDiv = document.createElement('div');
+        resultDiv.className = `result ${status}`;
+
+        resultDiv.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3>${name}</h3>
+                <span style="padding: 2px 8px; border-radius: 3px; font-size: 12px;
+                     background-color: ${status === 'success' ? '#43b581' : status === 'error' ? '#f04747' : '#faa61a'};">
+                    ${status.toUpperCase()}
+                </span>
+            </div>
+            <p>${message}</p>
+            ${data ? `<pre style="background: #1e1e1e; padding: 10px; border-radius: 3px; overflow-x: auto;">${JSON.stringify(data, null, 2)}</pre>` : ''}
+        `;
+
+        results.appendChild(resultDiv);
+    }
+
+    async function testHealth() {
+        addResult('Health Check', 'loading', 'Testing /api/health endpoint...');
+
+        try {
+            const response = await fetch('/api/health');
+            if (response.ok) {
+                const data = await response.json();
+                addResult('Health Check', 'success', '✅ Backend is running!', data);
+            } else {
+                addResult('Health Check', 'error', `❌ Backend responded with error: ${response.status}`);
+            }
+        } catch (error) {
+            addResult('Health Check', 'error', `❌ Cannot connect to backend: ${error.message}`);
+        }
+    }
+
+    async function testAuth() {
+        addResult('Authentication', 'loading', 'Testing authentication...');
+
+        try {
+            const response = await fetch('/api/auth/signin', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    username: 'admin',
+                    password: 'admin123'
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                addResult('Authentication', 'success', '✅ Authentication successful!', {
+                    token: data.token ? '✓ Received' : '✗ Missing',
+                    username: data.username
+                });
+            } else {
+                const errorText = await response.text();
+                addResult('Authentication', 'error', `❌ Authentication failed: ${response.status} - ${errorText}`);
+            }
+        } catch (error) {
+            addResult('Authentication', 'error', `❌ Authentication test failed: ${error.message}`);
+        }
+    }
+
+    async function testAll() {
+        document.getElementById('results').innerHTML = '';
+        await testHealth();
+        await testAuth();
+    }
+
+    // Auto-run health check on page load
+    testHealth();
+</script>
+</body>
+</html>

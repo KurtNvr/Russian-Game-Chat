@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  coturn:
+    build: ./docker/turn
+    container_name: russian-game-chat-turn
+    hostname: turn.russian-game-chat.com
+    restart: unless-stopped
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "3479:3479"
+      - "3479:3479/udp"
+      - "5349:5349"
+      - "5350:5350"
+      - "49152-65535:49152-65535/udp"
+    environment:
+      - TURN_EXTERNAL_IP=YOUR_SERVER_PUBLIC_IP
+      - TURN_REALM=russian-game-chat.com
+      - TURN_SECRET=your-super-secret-key-change-this-in-production
+    volumes:
+      - ./docker/turn/logs:/var/log
+      - ./docker/turn/certs:/etc/coturn/certs
+      - ./turn-data:/var/lib/coturn
+    networks:
+      - turn-network
+    healthcheck:
+      test: ["CMD", "netstat", "-ln", "|", "grep", "-q", "3478"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    sysctls:
+      - net.core.somaxconn=1024
+
+networks:
+  turn-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

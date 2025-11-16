@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Local WebSocket Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body>
+<h1>Local WebSocket Test</h1>
+
+<div>
+    <button onclick="connect()">Connect</button>
+    <button onclick="disconnect()">Disconnect</button>
+    <span id="status">Not connected</span>
+</div>
+
+<div>
+    <h3>Messages:</h3>
+    <div id="messages" style="border:1px solid #ccc; height:300px; overflow-y:scroll;"></div>
+</div>
+
+<script>
+    let stompClient = null;
+
+    function connect() {
+        const socket = new SockJS('http://localhost:8080/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function(frame) {
+            document.getElementById('status').textContent = 'Connected';
+            console.log('Connected: ' + frame);
+
+            // Подписываемся на канал general
+            stompClient.subscribe('/topic/channel/general', function(message) {
+                const msg = JSON.parse(message.body);
+                showMessage(msg);
+            });
+        }, function(error) {
+            console.log('Error: ' + error);
+            document.getElementById('status').textContent = 'Connection failed: ' + error;
+        });
+    }
+
+    function disconnect() {
+        if (stompClient !== null) {
+            stompClient.disconnect();
+        }
+        document.getElementById('status').textContent = 'Disconnected';
+    }
+
+    function showMessage(message) {
+        const messagesDiv = document.getElementById('messages');
+        const messageElement = document.createElement('div');
+        messageElement.innerHTML = `<strong>${message.username}</strong>: ${message.content}`;
+        messagesDiv.appendChild(messageElement);
+    }
+</script>
+</body>
+</html>

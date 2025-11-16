@@ -1,0 +1,16 @@
+- message.mp3
+- mention.mp3
+- call.mp3
+- friend.mp3
+- success.mp3
+- error.mp3
+- warning.mp3
+- info.mp3
+- voice_connected.mp3
+- voice_disconnected.mp3
+- user_joined.mp3
+- user_left.mp3
+- muted.mp3
+- unmuted.mp3
+- deafened.mp3
+- undeafened.mp3

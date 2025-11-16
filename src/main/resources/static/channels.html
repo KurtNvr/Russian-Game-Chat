@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Russian Game Chat - Каналы</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 1rem;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.95);
+            margin: 1rem;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .channels-list {
+            margin-bottom: 2rem;
+        }
+
+        .channel-item {
+            padding: 0.8rem 1rem;
+            margin: 0.3rem 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+        }
+
+        .channel-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .channel-item.active {
+            background: #7289da;
+            font-weight: bold;
+        }
+
+        .channel-icon {
+            margin-right: 0.5rem;
+            font-size: 1.2em;
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .message {
+            padding: 0.8rem;
+            margin: 0.5rem 0;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid #7289da;
+        }
+
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.3rem;
+            font-size: 0.9em;
+        }
+
+        .message-author {
+            font-weight: bold;
+            color: #7289da;
+        }
+
+        .message-time {
+            color: #6c757d;
+        }
+
+        .message-content {
+            color: #333;
+            line-height: 1.4;
+        }
+
+        .input-area {
+            padding: 1rem;
+            background: white;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .message-input {
+            flex: 1;
+            padding: 0.8rem 1rem;
+            border: 2px solid #e9ecef;
+            border-radius: 25px;
+            outline: none;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+
+        .message-input:focus {
+            border-color: #7289da;
+        }
+
+        .send-button {
+            padding: 0.8rem 1.5rem;
+            background: #7289da;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.3s ease;
+        }
+
+        .send-button:hover {
+            background: #5b73c4;
+        }
+
+        .create-channel-btn {
+            width: 100%;
+            padding: 0.8rem;
+            background: #57f287;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-top: 1rem;
+            transition: background 0.3s ease;
+        }
+
+        .create-channel-btn:hover {
+            background: #45d174;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logout-btn {
+            padding: 0.5rem 1rem;
+            background: #ed4245;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background: #c03537;
+        }
+
+        .typing-indicator {
+            padding: 0.5rem 1rem;
+            color: #6c757d;
+            font-style: italic;
+            font-size: 0.9em;
+        }
+
+        .channel-header {
+            padding: 1rem;
+            background: white;
+            border-bottom: 1px solid #dee2e6;
+            font-weight: bold;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🎮 Russian Game Chat</h1>
+    <div class="user-info">
+        <span id="username">Гость</span>
+        <button class="logout-btn" onclick="logout()">Выйти</button>
+    </div>
+</div>
+
+<div class="servers-sidebar">
+    <div class="server-list">
+        <div class="server-item" onclick="selectServer(1)">
+            <img src="/api/files/server-icon/1" alt="Server Icon">
+        </div>
+        <button onclick="showCreateServerModal()">+</button>
+    </div>
+</div>
+
+<div class="container">
+    <div class="sidebar">
+        <div class="channels-list">
+            <h3>📋 Каналы</h3>
+            <div id="channels"></div>
+            <button class="create-channel-btn" onclick="showCreateChannelModal()">
+                + Создать канал
+            </button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="channel-header" id="channelHeader">
+            Выберите канал для общения
+        </div>
+        <div class="messages-container" id="messagesContainer">
+            <div class="message">
+                <div class="message-content">
+                    Добро пожаловать в Russian Game Chat! Выберите канал слева чтобы начать общение.
+                </div>
+            </div>
+        </div>
+        <div class="input-area" id="inputArea" style="display: none;">
+            <input type="text" class="message-input" id="messageInput"
+                   placeholder="Введите сообщение..." onkeypress="handleKeyPress(event)">
+            <button class="send-button" onclick="sendMessage()">Отправить</button>
+        </div>
+        <div id="typingIndicator" class="typing-indicator"></div>
+    </div>
+</div>
+
+<!-- Модальное окно создания канала -->
+<div id="createChannelModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 2rem; border-radius: 10px; width: 400px;">
+        <h3>Создать новый канал</h3>
+        <input type="text" id="channelName" placeholder="Название канала" style="width: 100%; padding: 0.8rem; margin: 1rem 0; border: 1px solid #ddd; border-radius: 5px;">
+        <input type="text" id="channelDescription" placeholder="Описание (необязательно)" style="width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 5px;">
+        <div style="margin-bottom: 1rem;">
+            <label>
+                <input type="checkbox" id="channelPrivate"> Приватный канал
+            </label>
+        </div>
+        <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+            <button onclick="hideCreateChannelModal()" style="padding: 0.5rem 1rem; background: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">Отмена</button>
+            <button onclick="createChannel()" style="padding: 0.5rem 1rem; background: #57f287; color: white; border: none; border-radius: 5px; cursor: pointer;">Создать</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+<script>
+    let currentChannelId = null;
+    let stompClient = null;
+    let currentUsername = '';
+    let typingTimer = null;
+
+    // Загрузка при старте
+    window.onload = function() {
+        loadUserInfo();
+        loadChannels();
+    };
+
+    function loadUserInfo() {
+        // В реальном приложении здесь бы был запрос к API для получения информации о пользователе
+        const urlParams = new URLSearchParams(window.location.search);
+        currentUsername = urlParams.get('username') || 'Пользователь';
+        document.getElementById('username').textContent = currentUsername;
+    }
+
+    function loadChannels() {
+        fetch('/api/channels', {
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('Ошибка загрузки каналов');
+            return response.json();
+        })
+        .then(channels => {
+            const channelsDiv = document.getElementById('channels');
+            channelsDiv.innerHTML = '';
+
+            channels.forEach(channel => {
+                const channelDiv = document.createElement('div');
+                channelDiv.className = 'channel-item';
+                channelDiv.innerHTML = `
+                    <span class="channel-icon">${channel.type === 'VOICE' ? '🎤' : '💬'}</span>
+                    ${channel.name}
+                    ${channel.isPrivate ? ' 🔒' : ''}
+                `;
+                channelDiv.onclick = () => joinChannel(channel.id, channel.name);
+                channelsDiv.appendChild(channelDiv);
+            });
+        })
+        .catch(error => {
+            console.error('Error loading channels:', error);
+            alert('Ошибка загрузки каналов. Проверьте авторизацию.');
+        });
+    }
+
+    function joinChannel(channelId, channelName) {
+        // Обновляем UI
+        document.querySelectorAll('.channel-item').forEach(item => {
+            item.classList.remove('active');
+        });
+        event.target.closest('.channel-item').classList.add('active');
+
+        document.getElementById('channelHeader').textContent = `# ${channelName}`;
+        document.getElementById('inputArea').style.display = 'flex';
+        document.getElementById('messagesContainer').innerHTML = '';
+
+        // Отключаемся от предыдущего канала
+        if (stompClient !== null) {
+            stompClient.disconnect();
+        }
+
+        currentChannelId = channelId;
+        connectToChannel(channelId);
+        loadChannelMessages(channelId);
+    }
+
+    function connectToChannel(channelId) {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+
+        stompClient.connect({}, function(frame) {
+            console.log('Connected to channel:', channelId);
+
+            // Подписываемся на сообщения канала
+            stompClient.subscribe('/topic/channel/' + channelId, function(message) {
+                const chatMessage = JSON.parse(message.body);
+                showMessage(chatMessage);
+            });
+
+            // Подписываемся на события печати
+            stompClient.subscribe('/topic/channel/' + channelId + '/typing', function(event) {
+                showTypingIndicator(JSON.parse(event.body));
+            });
+
+            // Подписываемся на события канала
+            stompClient.subscribe('/topic/channel/' + channelId + '/events', function(event) {
+                handleChannelEvent(JSON.parse(event.body));
+            });
+        }, function(error) {
+            console.error('WebSocket connection error:', error);
+            setTimeout(() => connectToChannel(channelId), 5000);
+        });
+    }
+
+    function loadChannelMessages(channelId) {
+        fetch(`/api/chat/channel/${channelId}`, {
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('Ошибка загрузки сообщений');
+            return response.json();
+        })
+        .then(messages => {
+            messages.forEach(message => showMessage(message));
+            // Прокручиваем вниз
+            const container = document.getElementById('messagesContainer');
+            container.scrollTop = container.scrollHeight;
+        })
+        .catch(error => {
+            console.error('Error loading messages:', error);
+        });
+    }
+
+    function showMessage(message) {
+        const messagesContainer = document.getElementById('messagesContainer');
+        const messageDiv = document.createElement('div');
+        messageDiv.className = 'message';
+
+        const messageDate = new Date(message.timestamp);
+        const timeString = messageDate.toLocaleTimeString('ru-RU', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        messageDiv.innerHTML = `
+            <div class="message-header">
+                <span class="message-author">${message.user ? message.user.username : 'Неизвестный'}</span>
+                <span class="message-time">${timeString}</span>
+            </div>
+            <div class="message-content">${message.content}</div>
+        `;
+
+        messagesContainer.appendChild(messageDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+        // Скрываем индикатор печати
+        hideTypingIndicator();
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === 'Enter') {
+            sendMessage();
+        } else {
+            sendTypingIndicator();
+        }
+    }
+
+    function sendMessage() {
+        const messageInput = document.getElementById('messageInput');
+        const content = messageInput.value.trim();
+
+        if (content && stompClient && currentChannelId) {
+            const message = {
+                content: content,
+                timestamp: new Date().toISOString()
+            };
+
+            stompClient.send(`/app/chat/${currentChannelId}/send`, {},
+                JSON.stringify(message));
+            messageInput.value = '';
+        }
+    }
+
+    function sendTypingIndicator() {
+        if (stompClient && currentChannelId) {
+            stompClient.send(`/app/chat/${currentChannelId}/typing`, {},
+                JSON.stringify({}));
+
+            // Сбрасываем таймер
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(hideTypingIndicator, 3000);
+        }
+    }
+
+    function showTypingIndicator(event) {
+        if (event.username !== currentUsername) {
+            const indicator = document.getElementById('typingIndicator');
+            indicator.textContent = `${event.username} печатает...`;
+            indicator.style.display = 'block';
+        }
+    }
+
+    function hideTypingIndicator() {
+        const indicator = document.getElementById('typingIndicator');
+        indicator.style.display = 'none';
+    }
+
+    function handleChannelEvent(event) {
+        console.log('Channel event:', event);
+        // Можно добавить обработку различных событий канала
+    }
+
+    function showCreateChannelModal() {
+        document.getElementById('createChannelModal').style.display = 'block';
+    }
+
+    function hideCreateChannelModal() {
+        document.getElementById('createChannelModal').style.display = 'none';
+    }
+
+    function createChannel() {
+        const name = document.getElementById('channelName').value.trim();
+        const description = document.getElementById('channelDescription').value.trim();
+        const isPrivate = document.getElementById('channelPrivate').checked;
+
+        if (!name) {
+            alert('Введите название канала');
+            return;
+        }
+
+        const channelData = {
+            name: name,
+            description: description,
+            type: 'TEXT',
+            isPrivate: isPrivate
+        };
+
+        fetch('/api/channels', {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(channelData)
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('Ошибка создания канала');
+            return response.json();
+        })
+        .then(channel => {
+            hideCreateChannelModal();
+            loadChannels();
+            // Очищаем форму
+            document.getElementById('channelName').value = '';
+            document.getElementById('channelDescription').value = '';
+            document.getElementById('channelPrivate').checked = false;
+        })
+        .catch(error => {
+            console.error('Error creating channel:', error);
+            alert('Ошибка создания канала');
+        });
+    }
+
+    function logout() {
+        fetch('/api/auth/signout', {
+            method: 'POST',
+            credentials: 'include'
+        })
+        .then(() => {
+            window.location.href = '/index.html';
+        })
+        .catch(error => {
+            console.error('Logout error:', error);
+            window.location.href = '/index.html';
+        });
+    }
+</script>
+</body>
+</html>
